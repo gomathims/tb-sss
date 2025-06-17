@@ -1990,10 +1990,3 @@ mqtt:
       # For example, a jitter_factor of 0.15 means the actual delay may vary by up to ±15% of the base delay.
       jitter_factor: "${TB_MQTT_CLIENT_RETRANSMISSION_JITTER_FACTOR:0.15}"
 
-thingsboard:
-  api:
-    base-url: http://localhost:8080
-    username: mohan.sivaraj@eviqtech.com
-    password: EVIQ123
-COMMON_DASHBOARD_NAME: SuperSmart - Customer View
-HOME_DASHBOARD_NAME: SuperSmart - Customer View
