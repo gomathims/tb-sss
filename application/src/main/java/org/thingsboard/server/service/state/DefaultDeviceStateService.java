@@ -399,6 +399,7 @@ public class DefaultDeviceStateService extends AbstractPartitionBasedService<Dev
                         md.putValue("deviceLabel", device.getLabel());
                         md.putValue("deviceType", device.getType());
                         stateData.setMetaData(md);
+                        stateData.setCustomerId(device.getCustomerId());
                         callback.onSuccess();
                     }
                 } else {
