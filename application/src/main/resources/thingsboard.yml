@@ -1990,3 +1990,16 @@ mqtt:
       # For example, a jitter_factor of 0.15 means the actual delay may vary by up to ±15% of the base delay.
       jitter_factor: "${TB_MQTT_CLIENT_RETRANSMISSION_JITTER_FACTOR:0.15}"
 
+# EVIQ custom: REST API credentials used by DeviceRegistrationService.
+# Real values must be set in /etc/thingsboard/conf/thingsboard.conf (export TB_API_USERNAME=..., TB_API_PASSWORD=...).
+# Defaults here keep the app bootable in dev; the username/password defaults are intentionally empty.
+thingsboard:
+  api:
+    base-url: "${TB_API_BASE_URL:http://localhost:8080}"
+    username: "${TB_API_USERNAME:}"
+    password: "${TB_API_PASSWORD:}"
+
+# EVIQ custom: dashboard titles resolved by DeviceRegistrationService.
+COMMON_DASHBOARD_NAME: "${COMMON_DASHBOARD_NAME:SuperSmart - Customer View}"
+HOME_DASHBOARD_NAME: "${HOME_DASHBOARD_NAME:SuperSmart - Customer View}"
+

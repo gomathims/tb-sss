@@ -39,6 +39,7 @@ public class CsvUtils {
         return records.stream()
                 .map(record -> Stream.iterate(0, i -> i < record.size(), i -> i + 1)
                         .map(record::get)
+                        .map(value -> value == null ? null : value.trim())
                         .collect(Collectors.toList()))
                 .collect(Collectors.toList());
     }
