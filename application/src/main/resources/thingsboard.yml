@@ -22,6 +22,11 @@ server:
   port: "${HTTP_BIND_PORT:8080}"
   # Server forward headers strategy. Required for SWAGGER UI when reverse proxy is used
   forward_headers_strategy: "${HTTP_FORWARD_HEADERS_STRATEGY:framework}"
+  # HTTP response compression (gzip). Shrinks the UI bundle (JS/CSS) ~4-5x on the wire.
+  compression:
+    enabled: "${HTTP_COMPRESSION_ENABLED:true}"
+    mime-types: "${HTTP_COMPRESSION_MIME_TYPES:application/javascript,text/javascript,text/css,text/html,application/json,image/svg+xml,application/wasm,text/plain,application/manifest+json}"
+    min-response-size: "${HTTP_COMPRESSION_MIN_SIZE:1024}"
   # Server SSL configuration
   ssl:
     # Enable/disable SSL support
