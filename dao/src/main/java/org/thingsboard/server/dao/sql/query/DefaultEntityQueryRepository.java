@@ -27,6 +27,7 @@ import org.thingsboard.server.common.data.id.CustomerId;
 import org.thingsboard.server.common.data.id.EntityId;
 import org.thingsboard.server.common.data.id.TenantId;
 import org.thingsboard.server.common.data.page.PageData;
+import org.thingsboard.server.common.data.permission.MembershipQueryScope;
 import org.thingsboard.server.common.data.permission.QueryContext;
 import org.thingsboard.server.common.data.query.ApiUsageStateFilter;
 import org.thingsboard.server.common.data.query.AssetSearchQueryFilter;
@@ -543,13 +544,17 @@ public class DefaultEntityQueryRepository implements EntityQueryRepository {
         if (ctx.isIgnorePermissionCheck()) {
             return "1=1";
         }
+        if (MembershipQueryScope.isDenied()) {
+            return "1=0";
+        }
         switch (entityFilter.getType()) {
             case RELATIONS_QUERY:
+                return this.defaultPermissionQuery(ctx) + this.membershipDeviceRestriction(ctx, true);
             case DEVICE_SEARCH_QUERY:
             case ASSET_SEARCH_QUERY:
             case ENTITY_VIEW_SEARCH_QUERY:
             case EDGE_SEARCH_QUERY:
-                return this.defaultPermissionQuery(ctx);
+                return this.defaultPermissionQuery(ctx) + this.membershipDeviceRestriction(ctx, false);
             case API_USAGE_STATE:
                 CustomerId filterCustomerId = ((ApiUsageStateFilter) entityFilter).getCustomerId();
                 if (ctx.getCustomerId() != null && !ctx.getCustomerId().isNullUid()) {
@@ -571,9 +576,29 @@ public class DefaultEntityQueryRepository implements EntityQueryRepository {
                     ctx.addUuidParameter("permissions_tenant_id", ctx.getTenantId().getId());
                     return "e.id=:permissions_tenant_id";
                 } else {
-                    return this.defaultPermissionQuery(ctx);
+                    return this.defaultPermissionQuery(ctx) + this.membershipDeviceRestriction(ctx, false);
                 }
         }
+    }
+
+    /**
+     * EVIQ multi-customer memberships: a customer user whose membership is limited to selected devices
+     * only sees those devices. Applies to queries over devices, and to device rows of relation queries.
+     */
+    private String membershipDeviceRestriction(SqlQueryContext ctx, boolean mixedEntityTypes) {
+        UUID membershipId = MembershipQueryScope.getRestrictedMembershipId();
+        if (membershipId == null || ctx.getCustomerId() == null || ctx.getCustomerId().isNullUid()) {
+            return "";
+        }
+        String deviceCondition = "e.id in (select cmd.device_id from customer_membership_device cmd where cmd.membership_id = :permissions_membership_id)";
+        if (mixedEntityTypes) {
+            ctx.addUuidParameter("permissions_membership_id", membershipId);
+            return " and (e.entity_type <> 'DEVICE' or " + deviceCondition + ")";
+        } else if (ctx.getEntityType() == EntityType.DEVICE) {
+            ctx.addUuidParameter("permissions_membership_id", membershipId);
+            return " and " + deviceCondition;
+        }
+        return "";
     }
 
     private String defaultPermissionQuery(SqlQueryContext ctx) {

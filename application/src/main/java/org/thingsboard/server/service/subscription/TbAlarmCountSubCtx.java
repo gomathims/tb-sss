@@ -88,7 +88,7 @@ public class TbAlarmCountSubCtx extends TbAbstractEntityQuerySubCtx<AlarmCountQu
         if (query.getEntityFilter() != null) {
             entitiesIds = new LinkedHashSet<>();
             log.trace("[{}] Fetching data: {}", cmdId, alarmCountInvocationAttempts);
-            PageData<EntityData> data = entityService.findEntityDataByQuery(getTenantId(), getCustomerId(), buildEntityDataQuery());
+            PageData<EntityData> data = scoped(() -> entityService.findEntityDataByQuery(getTenantId(), getCustomerId(), buildEntityDataQuery()));
             entitiesIds.clear();
             tooManyEntities = data.hasNext();
             for (EntityData entityData : data.getData()) {
@@ -112,7 +112,7 @@ public class TbAlarmCountSubCtx extends TbAbstractEntityQuerySubCtx<AlarmCountQu
         alarmCountInvocationAttempts++;
         log.trace("[{}] Fetching alarms: {}", cmdId, alarmCountInvocationAttempts);
         if (alarmCountInvocationAttempts <= maxAlarmQueriesPerRefreshInterval) {
-            int newCount = (int) alarmService.countAlarmsByQuery(getTenantId(), getCustomerId(), query, entitiesIds);
+            int newCount = (int) (long) scoped(() -> alarmService.countAlarmsByQuery(getTenantId(), getCustomerId(), query, entitiesIds));
             if (newCount != result) {
                 result = newCount;
                 sendWsMsg(new AlarmCountUpdate(cmdId, result));
@@ -123,7 +123,7 @@ public class TbAlarmCountSubCtx extends TbAbstractEntityQuerySubCtx<AlarmCountQu
     }
 
     public void doFetchAlarmCount() {
-        result = (int) alarmService.countAlarmsByQuery(getTenantId(), getCustomerId(), query, entitiesIds);
+        result = (int) (long) scoped(() -> alarmService.countAlarmsByQuery(getTenantId(), getCustomerId(), query, entitiesIds));
         sendWsMsg(new AlarmCountUpdate(cmdId, result));
     }
 

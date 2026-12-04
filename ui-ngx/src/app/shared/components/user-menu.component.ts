@@ -14,13 +14,16 @@
 /// limitations under the License.
 ///
 
-import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { User } from '@shared/models/user.model';
 import { Authority } from '@shared/models/authority.enum';
 import { select, Store } from '@ngrx/store';
 import { AppState } from '@core/core.state';
 import { selectAuthUser, selectUserDetails } from '@core/auth/auth.selectors';
-import { map } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, map, switchMap, takeUntil } from 'rxjs/operators';
+import { of, Subject } from 'rxjs';
+import { MembershipService } from '@core/http/membership.service';
+import { CustomerMembershipInfo } from '@shared/models/membership.models';
 import { AuthService } from '@core/auth/auth.service';
 import { Router } from '@angular/router';
 
@@ -35,6 +38,14 @@ export class UserMenuComponent implements OnInit, OnDestroy {
   @Input() displayUserInfo: boolean;
 
   authorities = Authority;
+
+  customers: CustomerMembershipInfo[] = [];
+
+  get activeCustomer(): CustomerMembershipInfo | undefined {
+    return this.customers.length > 1 ? this.customers.find(c => c.activeInSession) : undefined;
+  }
+
+  private destroy$ = new Subject<void>();
 
   authority$ = this.store.pipe(
     select(selectAuthUser),
@@ -53,13 +64,33 @@ export class UserMenuComponent implements OnInit, OnDestroy {
 
   constructor(private store: Store<AppState>,
               private router: Router,
-              private authService: AuthService) {
+              private authService: AuthService,
+              private membershipService: MembershipService,
+              private cd: ChangeDetectorRef) {
   }
 
   ngOnInit(): void {
+    this.store.pipe(
+      select(selectAuthUser),
+      map(authUser => authUser?.authority === Authority.CUSTOMER_USER && !authUser.isPublic ? authUser.userId : null),
+      distinctUntilChanged(),
+      switchMap(userId => userId ?
+        this.membershipService.getAccessibleCustomers({ignoreLoading: true, ignoreErrors: true}).pipe(catchError(() => of([]))) :
+        of([])),
+      takeUntil(this.destroy$)
+    ).subscribe(customers => {
+      this.customers = customers;
+      this.cd.markForCheck();
+    });
+  }
+
+  switchCustomer(customer: CustomerMembershipInfo): void {
+    this.authService.switchActiveCustomer(customer.customerId.id).subscribe();
   }
 
   ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   getAuthorityName(user: User): string {

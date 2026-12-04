@@ -25,6 +25,7 @@ const emptyUserAuthState: AuthPayload = {
   userDetails: null,
   userTokenAccessEnabled: false,
   forceFullscreen: false,
+  effectivePermissions: null,
   allowedDashboardIds: [],
   edgesSupportEnabled: false,
   hasRepository: false,

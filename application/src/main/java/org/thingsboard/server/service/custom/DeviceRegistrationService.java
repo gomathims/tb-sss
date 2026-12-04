@@ -15,6 +15,9 @@
  */
 package org.thingsboard.server.service.custom;
 
+import org.thingsboard.server.service.membership.MembershipAccessPolicy;
+import org.thingsboard.server.dao.membership.CustomerMembershipService;
+import org.thingsboard.server.common.data.page.PageLink;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -69,6 +72,9 @@ public class DeviceRegistrationService {
     private final DeviceDao deviceDao;
     private final UserDao userDao;
     private final UserRepository userRepository;
+    private final UserService userService;
+    private final CustomerMembershipService membershipService;
+    private final MembershipAccessPolicy accessPolicy;
     @Value("${thingsboard.api.base-url}")
     private String baseUrl;
     @Value("${thingsboard.api.username}")
@@ -79,13 +85,17 @@ public class DeviceRegistrationService {
     private Instant tokenExpiryTime;
 
     @Autowired
-    public DeviceRegistrationService(RestTemplate restTemplate, AttributesDao attributesDao, CustomerDao customerDao, DeviceDao deviceDao, UserDao userDao, UserRepository userRepository) {
+    public DeviceRegistrationService(RestTemplate restTemplate, AttributesDao attributesDao, CustomerDao customerDao, DeviceDao deviceDao, UserDao userDao, UserRepository userRepository,
+                                     UserService userService, CustomerMembershipService membershipService, MembershipAccessPolicy accessPolicy) {
         this.restTemplate = restTemplate;
         this.attributesDao = attributesDao;
         this.customerDao = customerDao;
         this.deviceDao = deviceDao;
         this.userDao = userDao;
         this.userRepository = userRepository;
+        this.userService = userService;
+        this.membershipService = membershipService;
+        this.accessPolicy = accessPolicy;
     }
 
     public static String getStartDate() {
@@ -167,6 +177,20 @@ public class DeviceRegistrationService {
             throw new DataValidationException("Failed to find device by Device Id: " + e.getMessage(), e);
         }
         return null;
+    }
+
+    public User findUserByEmail(String email) {
+        return userService.findUserByEmailIgnoreCase(email);
+    }
+
+    public boolean hasOwner(TenantId tenantId, CustomerId customerId) {
+        return userService.findCustomerUsers(tenantId, customerId, new PageLink(1)).getTotalElements() > 0;
+    }
+
+    public void makeOwner(TenantId tenantId, CustomerId customerId, User user) {
+        membershipService.makeOwner(tenantId, customerId, user.getId());
+        accessPolicy.evict(customerId, user.getId());
+        log.info("[{}] Invited user [{}] became an owner of customer [{}]", tenantId, user.getId(), customerId);
     }
 
     public Customer findCustomerByEmail(String email) {

@@ -45,6 +45,7 @@ import { NotificationModule } from '@home/pages/notification/notification.module
 import { AccountModule } from '@home/pages/account/account.module';
 import { ScadaSymbolModule } from '@home/pages/scada-symbol/scada-symbol.module';
 import { GatewaysModule } from '@home/pages/gateways/gateways.module';
+import { MembershipModule } from '@home/pages/membership/membership.module';
 import { MobileModule } from '@home/pages/mobile/mobile.module';
 
 @NgModule({
@@ -67,6 +68,7 @@ import { MobileModule } from '@home/pages/mobile/mobile.module';
     AlarmModule,
     EdgeModule,
     EntityViewModule,
+    MembershipModule,
     CustomerModule,
     RuleChainModule,
     WidgetLibraryModule,

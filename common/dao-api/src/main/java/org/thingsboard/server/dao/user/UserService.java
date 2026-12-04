@@ -15,6 +15,7 @@
  */
 package org.thingsboard.server.dao.user;
 
+import org.thingsboard.server.common.data.id.DeviceId;
 import com.google.common.util.concurrent.ListenableFuture;
 import org.thingsboard.server.common.data.User;
 import org.thingsboard.server.common.data.id.CustomerId;
@@ -89,6 +90,14 @@ public interface UserService extends EntityDaoService {
 
     PageData<User> findCustomerUsers(TenantId tenantId, CustomerId customerId, PageLink pageLink);
 
+    void changeHomeCustomer(TenantId tenantId, UserId userId, CustomerId newCustomerId);
+
+    /**
+     * Customer users plus users invited to the customer (active memberships). When deviceId is given,
+     * members restricted to selected devices are included only if the device is one of them.
+     */
+    PageData<User> findCustomerUsersAndMembers(TenantId tenantId, CustomerId customerId, DeviceId deviceId, PageLink pageLink);
+
     PageData<User> findUsersByCustomerIds(TenantId tenantId, List<CustomerId> customerIds, PageLink pageLink);
 
     void deleteCustomerUsers(TenantId tenantId, CustomerId customerId);
@@ -108,5 +117,11 @@ public interface UserService extends EntityDaoService {
     MobileSessionInfo findMobileSession(TenantId tenantId, UserId userId, String mobileToken);
 
     void removeMobileSession(TenantId tenantId, String mobileToken);
+
+    /** Users of the tenant, without customer users that have neither a home customer nor an active membership. */
+    PageData<User> findUsersWithAccess(TenantId tenantId, PageLink pageLink);
+
+    /** Exact match first, then ignoring letter case. Searches all tenants, as emails are unique per installation. */
+    User findUserByEmailIgnoreCase(String email);
 
 }

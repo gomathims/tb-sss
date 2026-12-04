@@ -15,6 +15,7 @@
  */
 package org.thingsboard.server.service.security.model.token;
 
+import org.thingsboard.server.service.security.exception.NoCustomerAccessException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ClaimsBuilder;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -39,6 +40,7 @@ import org.thingsboard.server.common.data.id.UserId;
 import org.thingsboard.server.common.data.security.Authority;
 import org.thingsboard.server.common.data.security.model.JwtPair;
 import org.thingsboard.server.common.data.security.model.JwtToken;
+import org.thingsboard.server.service.membership.ActiveCustomerService;
 import org.thingsboard.server.service.security.auth.jwt.settings.JwtSettingsService;
 import org.thingsboard.server.service.security.exception.JwtExpiredTokenException;
 import org.thingsboard.server.service.security.model.SecurityUser;
@@ -70,9 +72,12 @@ public class JwtTokenFactory {
     private static final String TENANT_ID = "tenantId";
     private static final String CUSTOMER_ID = "customerId";
     private static final String SESSION_ID = "sessionId";
+    private static final String ACTIVE_CUSTOMER_ID = "activeCustomerId";
 
     @Lazy
     private final JwtSettingsService jwtSettingsService;
+    @Lazy
+    private final ActiveCustomerService activeCustomerService;
 
     private volatile JwtParser jwtParser;
     private volatile SecretKey secretKey;
@@ -83,6 +88,10 @@ public class JwtTokenFactory {
     public AccessJwtToken createAccessJwtToken(SecurityUser securityUser) {
         if (securityUser.getAuthority() == null) {
             throw new IllegalArgumentException("User doesn't have any privileges");
+        }
+
+        if (isCustomerMissing(securityUser)) {
+            throw new NoCustomerAccessException();
         }
 
         UserPrincipal principal = securityUser.getUserPrincipal();
@@ -128,6 +137,9 @@ public class JwtTokenFactory {
         if (customerId != null) {
             securityUser.setCustomerId(new CustomerId(UUID.fromString(customerId)));
         }
+        if (isCustomerMissing(securityUser)) {
+            throw new BadCredentialsException("Customer user token without a customer");
+        }
         if (claims.get(SESSION_ID, String.class) != null) {
             securityUser.setSessionId(claims.get(SESSION_ID, String.class));
         }
@@ -150,9 +162,12 @@ public class JwtTokenFactory {
     public JwtToken createRefreshToken(SecurityUser securityUser) {
         UserPrincipal principal = securityUser.getUserPrincipal();
 
-        String token = setUpToken(securityUser, Collections.singletonList(Authority.REFRESH_TOKEN.name()), jwtSettingsService.getJwtSettings().getRefreshTokenExpTime())
-                .claim(IS_PUBLIC, principal.getType() == UserPrincipal.Type.PUBLIC_ID)
-                .id(UUID.randomUUID().toString()).compact();
+        JwtBuilder builder = setUpToken(securityUser, Collections.singletonList(Authority.REFRESH_TOKEN.name()), jwtSettingsService.getJwtSettings().getRefreshTokenExpTime())
+                .claim(IS_PUBLIC, principal.getType() == UserPrincipal.Type.PUBLIC_ID);
+        if (securityUser.getAuthority() == Authority.CUSTOMER_USER && securityUser.getCustomerId() != null) {
+            builder.claim(ACTIVE_CUSTOMER_ID, securityUser.getCustomerId().getId().toString());
+        }
+        String token = builder.id(UUID.randomUUID().toString()).compact();
 
         return new AccessJwtToken(token);
     }
@@ -176,6 +191,10 @@ public class JwtTokenFactory {
         if (claims.get(SESSION_ID, String.class) != null) {
             securityUser.setSessionId(claims.get(SESSION_ID, String.class));
         }
+        String activeCustomerId = claims.get(ACTIVE_CUSTOMER_ID, String.class);
+        if (activeCustomerId != null) {
+            securityUser.setRequestedCustomerId(new CustomerId(UUID.fromString(activeCustomerId)));
+        }
         return securityUser;
     }
 
@@ -186,6 +205,11 @@ public class JwtTokenFactory {
             jwtBuilder.claim(CUSTOMER_ID, user.getCustomerId().toString());
         }
         return new AccessJwtToken(jwtBuilder.compact());
+    }
+
+    /** A session of a customer user without a customer would not be limited to any customer's data: never allowed. */
+    private static boolean isCustomerMissing(SecurityUser user) {
+        return user.getAuthority() == Authority.CUSTOMER_USER && (user.getCustomerId() == null || user.getCustomerId().isNullUid());
     }
 
     public void reload() {
@@ -232,6 +256,8 @@ public class JwtTokenFactory {
     }
 
     public JwtPair createTokenPair(SecurityUser securityUser) {
+        // Every login, refresh and customer switch goes through here: pick the active customer for multi-customer users.
+        activeCustomerService.applyActiveCustomer(securityUser);
         securityUser.setSessionId(UUID.randomUUID().toString());
         JwtToken accessToken = createAccessJwtToken(securityUser);
         JwtToken refreshToken = createRefreshToken(securityUser);

@@ -15,6 +15,9 @@
  */
 package org.thingsboard.server.service.security.permission;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import org.thingsboard.server.service.membership.MembershipAccessPolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -38,6 +41,10 @@ public class DefaultAccessControlService implements AccessControlService {
 
     private final Map<Authority, Permissions> authorityPermissions = new HashMap<>();
 
+    @Autowired
+    @Lazy
+    private MembershipAccessPolicy membershipAccessPolicy;
+
     public DefaultAccessControlService(
             @Qualifier("sysAdminPermissions") Permissions sysAdminPermissions,
             @Qualifier("tenantAdminPermissions") Permissions tenantAdminPermissions,
@@ -53,6 +60,9 @@ public class DefaultAccessControlService implements AccessControlService {
         if (!permissionChecker.hasPermission(user, operation)) {
             permissionDenied();
         }
+        if (user.getAuthority() == Authority.CUSTOMER_USER && !membershipAccessPolicy.hasPermission(user, resource, operation)) {
+            permissionDenied();
+        }
     }
 
     @Override
@@ -61,6 +71,10 @@ public class DefaultAccessControlService implements AccessControlService {
                                                                                             Operation operation, I entityId, T entity) throws ThingsboardException {
         PermissionChecker permissionChecker = getPermissionChecker(user.getAuthority(), resource);
         if (!permissionChecker.hasPermission(user, operation, entityId, entity)) {
+            permissionDenied();
+        }
+        // EVIQ: custom roles and per-device access for customer users (can only remove permissions)
+        if (user.getAuthority() == Authority.CUSTOMER_USER && !membershipAccessPolicy.hasPermission(user, resource, operation, entityId, entity)) {
             permissionDenied();
         }
     }

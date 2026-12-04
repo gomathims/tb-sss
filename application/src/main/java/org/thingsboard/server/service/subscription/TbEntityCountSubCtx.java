@@ -36,13 +36,13 @@ public class TbEntityCountSubCtx extends TbAbstractEntityQuerySubCtx<EntityCount
 
     @Override
     public void fetchData() {
-        result = (int) entityService.countEntitiesByQuery(getTenantId(), getCustomerId(), query);
+        result = (int) (long) scoped(() -> entityService.countEntitiesByQuery(getTenantId(), getCustomerId(), query));
         sendWsMsg(new EntityCountUpdate(cmdId, result));
     }
 
     @Override
     protected void update() {
-        int newCount = (int) entityService.countEntitiesByQuery(getTenantId(), getCustomerId(), query);
+        int newCount = (int) (long) scoped(() -> entityService.countEntitiesByQuery(getTenantId(), getCustomerId(), query));
         if (newCount != result) {
             result = newCount;
             sendWsMsg(new EntityCountUpdate(cmdId, result));

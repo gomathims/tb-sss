@@ -14,6 +14,7 @@
 /// limitations under the License.
 ///
 
+import { PermissionService } from '@core/services/permission.service';
 import { IDashboardComponent } from '@home/models/dashboard-component.models';
 import {
   DataSet,
@@ -214,6 +215,7 @@ export class WidgetContext {
   customerService: CustomerService;
   dashboardService: DashboardService;
   userService: UserService;
+  permissions: PermissionService;
   attributeService: AttributeService;
   entityRelationService: EntityRelationService;
   entityService: EntityService;

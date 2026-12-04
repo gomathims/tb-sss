@@ -52,6 +52,8 @@ import { UiSettingsService } from '@core/http/ui-settings.service';
 import { UsageInfoService } from '@core/http/usage-info.service';
 import { EventService } from '@core/http/event.service';
 import { AuditLogService } from '@core/http/audit-log.service';
+import { MembershipService } from '@core/http/membership.service';
+import { PermissionService } from '@core/services/permission.service';
 import { TrendzSettingsService } from '@core/http/trendz-settings.service';
 
 export const ServicesMap = new Map<string, Type<any>>(
@@ -93,6 +95,8 @@ export const ServicesMap = new Map<string, Type<any>>(
    ['notificationService', NotificationService],
    ['eventService', EventService],
    ['auditLogService', AuditLogService],
-   ['trendzSettingsService', TrendzSettingsService]
+   ['trendzSettingsService', TrendzSettingsService],
+   ['membershipService', MembershipService],
+   ['permissionService', PermissionService]
   ]
 );

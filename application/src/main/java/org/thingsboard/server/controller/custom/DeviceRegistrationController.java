@@ -15,6 +15,8 @@
  */
 package org.thingsboard.server.controller.custom;
 
+import org.thingsboard.server.common.data.security.Authority;
+import org.thingsboard.server.common.data.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,36 +61,56 @@ public class DeviceRegistrationController extends BaseController {
                 return buildResponse(400, "No matching device found for the given MAC ID and device type.");
             }
 
-            Customer requestCustomer = deviceRegistrationService.findCustomerByEmail(request.getEmail());
-            Customer currentCustomer = deviceRegistrationService.findCustomerById(device.getCustomerId().getId().toString());
+            String email = request.getEmail() != null ? request.getEmail().trim() : "";
+            if (email.isEmpty()) {
+                return buildResponse(400, "Email should be specified.");
+            }
             String token = deviceRegistrationService.getDeviceAccessToken(deviceUUID.toString());
-            try {
+            User user = deviceRegistrationService.findUserByEmail(email);
+            if (user != null && (user.getAuthority() != Authority.CUSTOMER_USER || !device.getTenantId().equals(user.getTenantId()))) {
+                return buildResponse(409, "This email can't be used to register a device.");
+            }
+            boolean owner = user != null && user.getCustomerId() != null && !user.getCustomerId().isNullUid();
 
+            boolean assigned = device.getCustomerId() != null && !device.getCustomerId().getId().equals(NULL_UUID);
+            if (assigned) {
+                Customer currentCustomer = deviceRegistrationService.findCustomerById(device.getCustomerId().getId().toString());
+                boolean sameCustomer = (owner && user.getCustomerId().equals(device.getCustomerId()))
+                        || (currentCustomer != null && currentCustomer.getEmail() != null && currentCustomer.getEmail().equalsIgnoreCase(email));
+                return sameCustomer ? buildResponse(202, "Device is already assigned to this customer.", token)
+                        : buildResponse(420, "Device is already assigned to another customer.");
+            }
+
+            if (owner) {
                 deviceId = deviceUUID.toString();
-            } catch (Exception e) {
-                e.printStackTrace();
+                deviceRegistrationService.assignDeviceToCustomer(deviceId, user.getCustomerId().toString(), request.getDeviceName(), email, false);
+                return buildResponse(201, "Device assigned to existing customer.", token);
             }
 
-            if (requestCustomer != null) {
-                boolean isAssigned = device.getCustomerId() != null && currentCustomer != null;
-                boolean isSameCustomer = isAssigned && currentCustomer.getEmail().equals(request.getEmail());
-
-                if (isSameCustomer) {
-                    return buildResponse(202, "Device is already assigned to this customer.", token);
-                } else if (device.getCustomerId().getId().equals(NULL_UUID)) {
-                    deviceRegistrationService.assignDeviceToCustomer(deviceId, requestCustomer.getId().toString(), request.getDeviceName(), request.getEmail(), false);
-                    return buildResponse(201, "Device assigned to existing customer.", token);
-                } else {
-                    return buildResponse(420, "Device is already assigned to another customer.");
-                }
-            } else if (device.getCustomerId().getId().equals(NULL_UUID)) {
-                Customer newCustomer = deviceRegistrationService.createCustomer(request.getEmail());
-
-                deviceRegistrationService.assignDeviceToCustomer(deviceId, newCustomer.getId().toString(), request.getDeviceName(), request.getEmail(), true);
-                return buildResponse(200, "New customer created and device assigned.", token);
+            Customer customer = deviceRegistrationService.findCustomerByEmail(email);
+            if (customer != null && !device.getTenantId().equals(customer.getTenantId())) {
+                return buildResponse(409, "This email can't be used to register a device.");
+            }
+            boolean newCustomer = customer == null;
+            boolean customerHasOwner = !newCustomer && deviceRegistrationService.hasOwner(device.getTenantId(), customer.getId());
+            if (user != null && customerHasOwner) {
+                // only the tenant administrator can make a user an owner of a customer that others own
+                return buildResponse(409, "This email can't be used to register a device. Please contact the administrator.");
+            }
+            if (newCustomer) {
+                customer = deviceRegistrationService.createCustomer(email);
+            }
+            deviceId = deviceUUID.toString();
+            if (user != null) {
+                // invited user buying a device: becomes an owner of the customer, memberships elsewhere stay
+                deviceRegistrationService.assignDeviceToCustomer(deviceId, customer.getId().toString(), request.getDeviceName(), email, false);
+                deviceRegistrationService.makeOwner(device.getTenantId(), customer.getId(), user);
             } else {
-                return buildResponse(420, "Device is already assigned to another customer.");
+                // also completes an earlier registration that failed before the user was created
+                deviceRegistrationService.assignDeviceToCustomer(deviceId, customer.getId().toString(), request.getDeviceName(), email, !customerHasOwner);
             }
+            return newCustomer ? buildResponse(200, "New customer created and device assigned.", token)
+                    : buildResponse(201, "Device assigned to existing customer.", token);
 
         } catch (Exception e) {
             log.error("Error during device registration: {}", e.getMessage(), e);

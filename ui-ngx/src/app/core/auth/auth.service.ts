@@ -37,7 +37,7 @@ import { getCurrentAuthState, getCurrentAuthUser } from './auth.selectors';
 import { Authority } from '@shared/models/authority.enum';
 import { AuthPayload, AuthState, SysParams, SysParamsState } from '@core/auth/auth.models';
 import { TranslateService } from '@ngx-translate/core';
-import { AuthUser } from '@shared/models/user.model';
+import { AuthUser, User } from '@shared/models/user.model';
 import { TimeService } from '@core/services/time.service';
 import { UtilsService } from '@core/services/utils.service';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
@@ -45,6 +45,7 @@ import { AlertDialogComponent } from '@shared/components/dialog/alert-dialog.com
 import { OAuth2ClientLoginInfo, PlatformType } from '@shared/models/oauth2.models';
 import { isMobileApp } from '@core/utils';
 import { TwoFactorAuthProviderType, TwoFaProviderInfo } from '@shared/models/two-factor-auth.models';
+import { EffectivePermissions } from '@shared/models/membership.models';
 import { UserPasswordPolicy } from '@shared/models/settings.models';
 
 @Injectable({
@@ -403,7 +404,9 @@ export class AuthService {
           loadUserSubject.next(authPayload);
           loadUserSubject.complete();
         } else if (authPayload.authUser?.userId) {
-          this.userService.getUser(authPayload.authUser.userId).subscribe(
+          this.userService.getUser(authPayload.authUser.userId).pipe(
+            mergeMap((user) => this.loadCustomerAccess(authPayload, user))
+          ).subscribe(
             (user) => {
               authPayload.userDetails = user;
               authPayload.forceFullscreen = false;
@@ -435,6 +438,44 @@ export class AuthService {
       }
     );
     return loadUserSubject;
+  }
+
+  private loadCustomerAccess(authPayload: AuthPayload, user: User): Observable<User> {
+    if (authPayload.authUser.authority !== Authority.CUSTOMER_USER) {
+      return of(user);
+    }
+    return this.http.get<EffectivePermissions>('/api/user/effectivePermissions', defaultHttpOptions(true, true)).pipe(
+      // Fail closed: without permissions the controls are read-only.
+      catchError(() => of({restricted: true} as EffectivePermissions)),
+      mergeMap((permissions) => {
+        authPayload.effectivePermissions = permissions;
+        return this.removeInaccessibleDashboards(authPayload, user);
+      })
+    );
+  }
+
+  // The user's default dashboards may belong to a customer other than the active one.
+  private removeInaccessibleDashboards(authPayload: AuthPayload, user: User): Observable<User> {
+    if (!user.additionalInfo || user.customerId?.id === authPayload.authUser.customerId) {
+      return of(user);
+    }
+    const fields = ['defaultDashboardId', 'homeDashboardId'].filter(field => user.additionalInfo[field]);
+    return fields.reduce((result, field) => result.pipe(
+      mergeMap((current) => this.http.get(`/api/dashboard/info/${current.additionalInfo[field]}`, defaultHttpOptions(true, true)).pipe(
+        map(() => current),
+        catchError(() => of({...current, additionalInfo: {...current.additionalInfo, [field]: null}} as User))
+      ))
+    ), of(user));
+  }
+
+  public switchActiveCustomer(customerId: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`/api/user/activeCustomer/${customerId}`, null, defaultHttpOptions()).pipe(
+      tap((loginResponse) => {
+        this.updateAndValidateTokens(loginResponse.token, loginResponse.refreshToken, true);
+        // Full reload: reopens WebSockets and drops all state of the previous customer.
+        window.location.assign('/');
+      })
+    );
   }
 
   private loadSystemParams(): Observable<SysParamsState> {

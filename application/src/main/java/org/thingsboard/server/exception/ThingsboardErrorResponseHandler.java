@@ -15,6 +15,7 @@
  */
 package org.thingsboard.server.exception;
 
+import org.thingsboard.server.service.security.exception.NoCustomerAccessException;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -213,6 +214,8 @@ public class ThingsboardErrorResponseHandler extends ResponseEntityExceptionHand
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
         if (authenticationException instanceof BadCredentialsException || authenticationException instanceof UsernameNotFoundException) {
             JacksonUtil.writeValue(response.getWriter(), ThingsboardErrorResponse.of("Invalid username or password", ThingsboardErrorCode.AUTHENTICATION, HttpStatus.UNAUTHORIZED));
+        } else if (authenticationException instanceof NoCustomerAccessException) {
+            JacksonUtil.writeValue(response.getWriter(), ThingsboardErrorResponse.of(NoCustomerAccessException.MESSAGE, ThingsboardErrorCode.AUTHENTICATION, HttpStatus.UNAUTHORIZED));
         } else if (authenticationException instanceof DisabledException) {
             JacksonUtil.writeValue(response.getWriter(), ThingsboardErrorResponse.of("User account is not active", ThingsboardErrorCode.AUTHENTICATION, HttpStatus.UNAUTHORIZED));
         } else if (authenticationException instanceof LockedException) {

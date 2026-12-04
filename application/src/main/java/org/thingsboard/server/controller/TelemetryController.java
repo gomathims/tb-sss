@@ -15,6 +15,7 @@
  */
 package org.thingsboard.server.controller;
 
+import org.thingsboard.server.service.membership.MembershipAccessPolicy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.base.Function;
 import com.google.common.util.concurrent.FutureCallback;
@@ -148,6 +149,9 @@ import static org.thingsboard.server.controller.ControllerConstants.TS_STRICT_DA
 @RequestMapping(TbUrlConstants.TELEMETRY_URL_PREFIX)
 @Slf4j
 public class TelemetryController extends BaseController {
+
+    @Autowired
+    private MembershipAccessPolicy membershipAccessPolicy;
 
     @Autowired
     private TimeseriesService tsService;
@@ -595,6 +599,8 @@ public class TelemetryController extends BaseController {
             return getImmediateDeferredResult("Empty keys: " + keysStr, HttpStatus.BAD_REQUEST);
         }
         SecurityUser user = getCurrentUser();
+        // EVIQ: custom roles only allow writing (and deleting) listed attribute keys
+        membershipAccessPolicy.checkAttributeWrite(user, scope.name(), keys);
 
         return accessValidator.validateEntityAndCallback(getCurrentUser(), Operation.WRITE_ATTRIBUTES, entityIdSrc, (result, tenantId, entityId) -> {
             tsSubService.deleteAttributes(AttributesDeleteRequest.builder()
@@ -639,6 +645,8 @@ public class TelemetryController extends BaseController {
                 }
             }
             SecurityUser user = getCurrentUser();
+            // EVIQ: custom roles only allow writing listed attribute keys
+            membershipAccessPolicy.checkAttributeWrite(user, scope.name(), attributes.stream().map(AttributeKvEntry::getKey).toList());
             return accessValidator.validateEntityAndCallback(getCurrentUser(), Operation.WRITE_ATTRIBUTES, entityIdSrc, (result, tenantId, entityId) -> {
                 tsSubService.saveAttributes(AttributesSaveRequest.builder()
                         .tenantId(tenantId)

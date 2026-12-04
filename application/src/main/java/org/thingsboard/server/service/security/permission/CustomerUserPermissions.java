@@ -140,6 +140,10 @@ public class CustomerUserPermissions extends AbstractPermissions {
 
         @Override
         public boolean hasPermission(SecurityUser user, Operation operation, UserId userId, User userEntity) {
+            // Own profile: always allowed, even when another customer (membership) is active in the session.
+            if (user.getId().equals(userId) && Authority.CUSTOMER_USER.equals(userEntity.getAuthority())) {
+                return true;
+            }
             if (!Authority.CUSTOMER_USER.equals(userEntity.getAuthority())) {
                 return false;
             }

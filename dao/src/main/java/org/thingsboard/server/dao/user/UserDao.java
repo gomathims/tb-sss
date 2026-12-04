@@ -75,6 +75,18 @@ public interface UserDao extends Dao<User>, TenantEntityDao<User> {
     PageData<User> findTenantAdmins(UUID tenantId, PageLink pageLink);
 
     /**
+     * Moves a customer user to another home customer. Bypasses the "can't update user customer id" validation;
+     * used when a user becomes or stops being an owner of a customer. NULL_UUID means no home customer.
+     */
+    void updateHomeCustomerId(UUID userId, UUID customerId);
+
+    PageData<User> findUsersWithAccess(UUID tenantId, PageLink pageLink);
+
+    List<User> findAllByEmailIgnoreCase(String email);
+
+    PageData<User> findCustomerUsersAndMembers(UUID tenantId, UUID customerId, UUID deviceId, PageLink pageLink);
+
+    /**
      * Find customer users by tenantId, customerId and page link.
      *
      * @param tenantId the tenantId

@@ -16,6 +16,7 @@
 
 import { AuthUser, User } from '@shared/models/user.model';
 import { UserSettings } from '@shared/models/user-settings.models';
+import { EffectivePermissions } from '@shared/models/membership.models';
 import { TrendzSettings } from '@shared/models/trendz-settings.models';
 
 export interface SysParamsState {
@@ -44,6 +45,7 @@ export interface AuthPayload extends SysParamsState {
   authUser: AuthUser;
   userDetails: User;
   forceFullscreen: boolean;
+  effectivePermissions?: EffectivePermissions;
 }
 
 export interface AuthState extends AuthPayload {

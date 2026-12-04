@@ -15,6 +15,8 @@
  */
 package org.thingsboard.server.dao.user;
 
+import org.thingsboard.server.dao.exception.DataValidationException;
+import org.thingsboard.server.common.data.id.DeviceId;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -420,6 +422,52 @@ public class UserServiceImpl extends AbstractCachedEntityService<UserCacheKey, U
         validatePageLink(pageLink);
         customerIds.forEach(customerId -> validateId(customerId, id -> "Incorrect customerId " + id));
         return userDao.findUsersByCustomerIds(tenantId.getId(), customerIds, pageLink);
+    }
+
+    @Override
+    public PageData<User> findCustomerUsersAndMembers(TenantId tenantId, CustomerId customerId, DeviceId deviceId, PageLink pageLink) {
+        validateId(tenantId, id -> INCORRECT_TENANT_ID + id);
+        validateId(customerId, id -> "Incorrect customerId " + id);
+        validatePageLink(pageLink);
+        return userDao.findCustomerUsersAndMembers(tenantId.getId(), customerId.getId(), deviceId != null ? deviceId.getId() : null, pageLink);
+    }
+
+    @Override
+    public PageData<User> findUsersWithAccess(TenantId tenantId, PageLink pageLink) {
+        validateId(tenantId, id -> INCORRECT_TENANT_ID + id);
+        validatePageLink(pageLink);
+        return userDao.findUsersWithAccess(tenantId.getId(), pageLink);
+    }
+
+    @Override
+    public User findUserByEmailIgnoreCase(String email) {
+        validateString(email, e -> "Incorrect email " + e);
+        User exact = findUserByEmail(TenantId.SYS_TENANT_ID, email);
+        if (exact != null) {
+            return exact;
+        }
+        List<User> users = userDao.findAllByEmailIgnoreCase(email);
+        if (users.size() > 1) {
+            throw new DataValidationException("Several users match email '" + email + "' with different letter case!");
+        }
+        return users.isEmpty() ? null : users.get(0);
+    }
+
+    @Override
+    @Transactional
+    public void changeHomeCustomer(TenantId tenantId, UserId userId, CustomerId newCustomerId) {
+        validateId(userId, id -> INCORRECT_USER_ID + id);
+        validateId(newCustomerId, id -> "Incorrect customerId " + id);
+        User user = userDao.findById(tenantId, userId.getId());
+        if (user == null) {
+            return;
+        }
+        User oldUser = new User(user);
+        userDao.updateHomeCustomerId(userId.getId(), newCustomerId.getId());
+        publishEvictEvent(new UserCacheEvictEvent(user.getTenantId(), user.getEmail(), null));
+        user.setCustomerId(newCustomerId);
+        eventPublisher.publishEvent(SaveEntityEvent.builder().tenantId(user.getTenantId()).entityId(userId)
+                .entity(user).oldEntity(oldUser).created(false).build());
     }
 
     @Override

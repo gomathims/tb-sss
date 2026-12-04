@@ -15,6 +15,8 @@
  */
 package org.thingsboard.server.service.query;
 
+import org.springframework.context.annotation.Lazy;
+import org.thingsboard.server.service.membership.MembershipAccessPolicy;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.common.util.concurrent.FutureCallback;
@@ -98,9 +100,13 @@ public class DefaultEntityQueryService implements EntityQueryService {
     @Autowired
     private AttributesService attributesService;
 
+    @Autowired
+    @Lazy
+    private MembershipAccessPolicy membershipAccessPolicy;
+
     @Override
     public long countEntitiesByQuery(SecurityUser securityUser, EntityCountQuery query) {
-        return entityService.countEntitiesByQuery(securityUser.getTenantId(), securityUser.getCustomerId(), query);
+        return membershipAccessPolicy.runScoped(securityUser, () -> entityService.countEntitiesByQuery(securityUser.getTenantId(), securityUser.getCustomerId(), query));
     }
 
     @Override
@@ -113,7 +119,7 @@ public class DefaultEntityQueryService implements EntityQueryService {
                     securityUser
             );
         }
-        return entityService.findEntityDataByQuery(securityUser.getTenantId(), securityUser.getCustomerId(), query);
+        return membershipAccessPolicy.runScoped(securityUser, () -> entityService.findEntityDataByQuery(securityUser.getTenantId(), securityUser.getCustomerId(), query));
     }
 
     private void resolveDynamicValuesInPredicates(List<KeyFilterPredicate> predicates, SecurityUser user) {
@@ -183,8 +189,8 @@ public class DefaultEntityQueryService implements EntityQueryService {
     @Override
     public PageData<AlarmData> findAlarmDataByQuery(SecurityUser securityUser, AlarmDataQuery query) {
         EntityDataQuery entityDataQuery = this.buildEntityDataQuery(query);
-        PageData<EntityData> entities = entityService.findEntityDataByQuery(securityUser.getTenantId(),
-                securityUser.getCustomerId(), entityDataQuery);
+        PageData<EntityData> entities = membershipAccessPolicy.runScoped(securityUser, () -> entityService.findEntityDataByQuery(securityUser.getTenantId(),
+                securityUser.getCustomerId(), entityDataQuery));
         if (entities.getTotalElements() > 0) {
             LinkedHashMap<EntityId, EntityData> entitiesMap = new LinkedHashMap<>();
             for (EntityData entityData : entities.getData()) {
@@ -208,7 +214,7 @@ public class DefaultEntityQueryService implements EntityQueryService {
 
     @Override
     public long countAlarmsByQuery(SecurityUser securityUser, AlarmCountQuery query) {
-        return alarmService.countAlarmsByQuery(securityUser.getTenantId(), securityUser.getCustomerId(), query);
+        return membershipAccessPolicy.runScoped(securityUser, () -> alarmService.countAlarmsByQuery(securityUser.getTenantId(), securityUser.getCustomerId(), query));
     }
 
     private EntityDataQuery buildEntityDataQuery(AlarmDataQuery query) {

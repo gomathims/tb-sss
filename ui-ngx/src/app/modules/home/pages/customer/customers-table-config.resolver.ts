@@ -70,6 +70,15 @@ export class CustomersTableConfigResolver  {
         onAction: ($event, entity) => this.manageCustomerUsers($event, entity)
       },
       {
+        name: this.translate.instant('membership.manage-members'),
+        icon: 'group',
+        isEnabled: (customer) => !customer.additionalInfo || !customer.additionalInfo.isPublic,
+        onAction: ($event, entity) => {
+          $event?.stopPropagation();
+          this.router.navigateByUrl(`customers/${entity.id.id}/members`);
+        }
+      },
+      {
         name: this.translate.instant('customer.manage-customer-assets'),
         nameFunction: (customer) => {
           return customer.additionalInfo && customer.additionalInfo.isPublic

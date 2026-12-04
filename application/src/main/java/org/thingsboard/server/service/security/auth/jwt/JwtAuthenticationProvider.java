@@ -15,6 +15,7 @@
  */
 package org.thingsboard.server.service.security.auth.jwt;
 
+import org.thingsboard.server.service.membership.MembershipAccessPolicy;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -35,6 +36,7 @@ public class JwtAuthenticationProvider implements AuthenticationProvider {
 
     private final JwtTokenFactory tokenFactory;
     private final TokenOutdatingService tokenOutdatingService;
+    private final MembershipAccessPolicy membershipAccessPolicy;
 
     @Override
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
@@ -50,6 +52,11 @@ public class JwtAuthenticationProvider implements AuthenticationProvider {
         SecurityUser securityUser = tokenFactory.parseAccessJwtToken(accessToken);
         if (tokenOutdatingService.isOutdated(accessToken, securityUser.getId())) {
             throw new JwtExpiredTokenException("Token is outdated");
+        }
+        if (membershipAccessPolicy.getState(securityUser).denied()) {
+            // Access to this customer was removed or suspended. Reported as expired, so that the client refreshes the
+            // session: it continues in another customer of the user, or ends if there is none.
+            throw new JwtExpiredTokenException("Access to the customer was removed");
         }
         return securityUser;
     }

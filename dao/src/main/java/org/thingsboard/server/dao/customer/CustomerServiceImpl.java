@@ -49,6 +49,7 @@ import org.thingsboard.server.dao.service.PaginatedRemover;
 import org.thingsboard.server.dao.service.Validator;
 import org.thingsboard.server.dao.sql.JpaExecutorService;
 import org.thingsboard.server.dao.usagerecord.ApiUsageStateService;
+import org.thingsboard.server.dao.membership.CustomerMembershipService;
 import org.thingsboard.server.dao.user.UserService;
 
 import java.util.ArrayList;
@@ -72,6 +73,10 @@ public class CustomerServiceImpl extends AbstractCachedEntityService<CustomerCac
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    @Lazy
+    private CustomerMembershipService customerMembershipService;
 
     @Autowired
     private AssetService assetService;
@@ -202,6 +207,7 @@ public class CustomerServiceImpl extends AbstractCachedEntityService<CustomerCac
         assetService.unassignCustomerAssets(customer.getTenantId(), customerId);
         deviceService.unassignCustomerDevices(customer.getTenantId(), customerId);
         edgeService.unassignCustomerEdges(customer.getTenantId(), customerId);
+        customerMembershipService.detachUsersOfCustomer(customer.getTenantId(), customerId);
         userService.deleteCustomerUsers(customer.getTenantId(), customerId);
         apiUsageStateService.deleteApiUsageStateByEntityId(customerId);
         customerDao.removeById(tenantId, customerId.getId());

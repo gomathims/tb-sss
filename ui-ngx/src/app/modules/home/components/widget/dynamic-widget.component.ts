@@ -35,6 +35,7 @@ import { AssetService } from '@core/http/asset.service';
 import { EntityViewService } from '@core/http/entity-view.service';
 import { CustomerService } from '@core/http/customer.service';
 import { DashboardService } from '@core/http/dashboard.service';
+import { PermissionService } from '@core/services/permission.service';
 import { UserService } from '@core/http/user.service';
 import { AttributeService } from '@core/http/attribute.service';
 import { EntityRelationService } from '@core/http/entity-relation.service';
@@ -82,6 +83,7 @@ export class DynamicWidgetComponent extends PageComponent implements IDynamicWid
     this.ctx.customerService = this.$injector.get(CustomerService);
     this.ctx.dashboardService = this.$injector.get(DashboardService);
     this.ctx.userService = this.$injector.get(UserService);
+    this.ctx.permissions = this.$injector.get(PermissionService);
     this.ctx.attributeService = this.$injector.get(AttributeService);
     this.ctx.entityRelationService = this.$injector.get(EntityRelationService);
     this.ctx.entityService = this.$injector.get(EntityService);

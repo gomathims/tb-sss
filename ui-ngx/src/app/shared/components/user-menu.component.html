@@ -20,7 +20,8 @@
     <mat-icon class="material-icons tb-mini-avatar">account_circle</mat-icon>
     <div class="flex flex-col items-stretch justify-center">
       <span *ngIf="userDisplayName$ | async; let userDisplayName" class="tb-user-display-name">{{ userDisplayName }}</span>
-      <span *ngIf="authorityName$ | async; let authorityName" class="tb-user-authority">{{ authorityName | translate }}</span>
+      <span *ngIf="activeCustomer" class="tb-user-authority">{{ activeCustomer.customerTitle }}<ng-container *ngIf="activeCustomer.roleName"> · {{ activeCustomer.roleName }}</ng-container></span>
+      <span *ngIf="!activeCustomer && (authorityName$ | async)" class="tb-user-authority">{{ (authorityName$ | async) | translate }}</span>
     </div>
   </div>
   <button mat-icon-button [matMenuTriggerFor]="userMenu">
@@ -28,6 +29,15 @@
   </button>
   <mat-menu #userMenu="matMenu" xPosition="before">
     <div class="tb-user-menu-items" *ngIf="authority$ | async; let authority">
+      <ng-container *ngIf="customers.length > 1">
+        <div class="tb-user-menu-title" translate>membership.switch-customer</div>
+        <button mat-menu-item *ngFor="let customer of customers" [disabled]="customer.activeInSession"
+                (click)="switchCustomer(customer)">
+          <mat-icon class="material-icons">{{ customer.activeInSession ? 'check' : 'swap_horiz' }}</mat-icon>
+          <span>{{ customer.customerTitle }}</span>
+        </button>
+        <mat-divider></mat-divider>
+      </ng-container>
       <button mat-menu-item (click)="openAccount()">
         <mat-icon class="material-icons">account_circle</mat-icon>
         <span translate>account.account</span>

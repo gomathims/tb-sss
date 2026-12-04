@@ -31,6 +31,7 @@ import { EdgesTableConfigResolver } from '@home/pages/edge/edges-table-config.re
 import { EntityDetailsPageComponent } from '@home/components/entity/entity-details-page.component';
 import { ConfirmOnExitGuard } from '@core/guards/confirm-on-exit.guard';
 import { entityDetailsPageBreadcrumbLabelFunction } from '@home/pages/home-pages.models';
+import { MembersPageComponent } from '@home/pages/membership/members-page.component';
 import { MenuId } from '@core/services/menu.models';
 
 const routes: Routes = [
@@ -106,6 +107,18 @@ const routes: Routes = [
             }
           }
         ]
+      },
+      {
+        path: ':customerId/members',
+        component: MembersPageComponent,
+        data: {
+          auth: [Authority.TENANT_ADMIN],
+          title: 'membership.members',
+          breadcrumb: {
+            label: 'membership.members',
+            icon: 'group'
+          }
+        }
       },
       {
         path: ':customerId/devices',

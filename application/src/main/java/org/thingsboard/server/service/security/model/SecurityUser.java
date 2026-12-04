@@ -20,6 +20,7 @@ import lombok.Setter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.thingsboard.server.common.data.User;
+import org.thingsboard.server.common.data.id.CustomerId;
 import org.thingsboard.server.common.data.id.UserId;
 
 import java.util.Collection;
@@ -38,6 +39,12 @@ public class SecurityUser extends User {
     private UserPrincipal userPrincipal;
     @Getter @Setter
     private String sessionId = UUID.randomUUID().toString();
+    /**
+     * Customer the client asked to make active (customer switch, or carried over by a refresh token).
+     * Validated against the user's memberships before tokens are issued; never trusted as-is.
+     */
+    @Getter @Setter
+    private transient CustomerId requestedCustomerId;
 
     public SecurityUser() {
         super();

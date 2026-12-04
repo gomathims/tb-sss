@@ -15,6 +15,7 @@
  */
 package org.thingsboard.server.service.entitiy.user;
 
+import org.thingsboard.server.dao.membership.CustomerMembershipService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +45,7 @@ public class DefaultUserService extends AbstractTbEntityService implements TbUse
     private final UserService userService;
     private final MailService mailService;
     private final SystemSecurityService systemSecurityService;
+    private final CustomerMembershipService membershipService;
 
     @Override
     public User save(TenantId tenantId, CustomerId customerId, User tbUser, boolean sendActivationMail,
@@ -75,6 +77,9 @@ public class DefaultUserService extends AbstractTbEntityService implements TbUse
         UserId userId = user.getId();
 
         try {
+            if (membershipService.isLastOwner(tenantId, user)) {
+                throw new ThingsboardException("The only user of a customer can't be deleted. Add another user first, or delete the customer.", ThingsboardErrorCode.BAD_REQUEST_PARAMS);
+            }
             userService.deleteUser(tenantId, user);
             logEntityActionService.logEntityAction(tenantId, userId, user, customerId, actionType, responsibleUser, customerId.toString());
         } catch (Exception e) {

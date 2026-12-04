@@ -103,7 +103,9 @@ public class TokenOutdatingTest {
         userCredentials.setEnabled(true);
         when(userService.findUserCredentialsByUserId(any(), eq(userId))).thenReturn(userCredentials);
 
-        accessTokenAuthenticationProvider = new JwtAuthenticationProvider(tokenFactory, tokenOutdatingService);
+        // the real policy: the users of this test are not customer users
+        accessTokenAuthenticationProvider = new JwtAuthenticationProvider(tokenFactory, tokenOutdatingService,
+                new org.thingsboard.server.service.membership.MembershipAccessPolicy());
         refreshTokenAuthenticationProvider = new RefreshTokenAuthenticationProvider(tokenFactory, userService, mock(CustomerService.class), tokenOutdatingService);
     }
 
@@ -236,7 +238,7 @@ public class TokenOutdatingTest {
         SecurityUser securityUser = new SecurityUser();
         securityUser.setEmail("email");
         securityUser.setUserPrincipal(new UserPrincipal(UserPrincipal.Type.USER_NAME, securityUser.getEmail()));
-        securityUser.setAuthority(Authority.CUSTOMER_USER);
+        securityUser.setAuthority(Authority.TENANT_ADMIN);
         securityUser.setId(userId);
         securityUser.setSessionId(UUID.randomUUID().toString());
         return securityUser;

@@ -15,6 +15,8 @@
  */
 package org.thingsboard.server.controller;
 
+import org.thingsboard.server.service.membership.RestrictedPaging;
+import org.thingsboard.server.service.membership.MembershipAccessPolicy;
 import com.google.common.util.concurrent.FutureCallback;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -132,6 +134,8 @@ public class DeviceController extends BaseController {
     private final DeviceBulkImportService deviceBulkImportService;
 
     private final TbDeviceService tbDeviceService;
+
+    private final MembershipAccessPolicy membershipAccessPolicy;
 
     @ApiOperation(value = "Get Device (getDeviceById)",
             notes = "Fetch the Device object based on the provided Device Id. " +
@@ -431,6 +435,16 @@ public class DeviceController extends BaseController {
         CustomerId customerId = new CustomerId(toUUID(strCustomerId));
         checkCustomerId(customerId, Operation.READ);
         PageLink pageLink = createPageLink(pageSize, page, textSearch, sortProperty, sortOrder);
+        MembershipAccessPolicy.State membershipState = membershipAccessPolicy.getState(getCurrentUser());
+        if (membershipState.isDeviceRestricted()) {
+            // EVIQ: membership limited to selected devices
+            return RestrictedPaging.filter(pageLink, (size, idx) -> {
+                PageLink pl = new PageLink(size, idx, pageLink.getTextSearch(), pageLink.getSortOrder());
+                return type != null && type.trim().length() > 0
+                        ? deviceService.findDevicesByTenantIdAndCustomerIdAndType(tenantId, customerId, type, pl)
+                        : deviceService.findDevicesByTenantIdAndCustomerId(tenantId, customerId, pl);
+            }, d -> membershipState.isDeviceVisible(d.getUuidId()));
+        }
         if (type != null && type.trim().length() > 0) {
             return checkNotNull(deviceService.findDevicesByTenantIdAndCustomerIdAndType(tenantId, customerId, type, pageLink));
         } else {
@@ -477,6 +491,14 @@ public class DeviceController extends BaseController {
         } else if (deviceProfileId != null && deviceProfileId.length() > 0) {
             filter.deviceProfileId(new DeviceProfileId(toUUID(deviceProfileId)));
         }
+        MembershipAccessPolicy.State membershipState = membershipAccessPolicy.getState(getCurrentUser());
+        if (membershipState.isDeviceRestricted()) {
+            // EVIQ: membership limited to selected devices
+            DeviceInfoFilter builtFilter = filter.build();
+            return RestrictedPaging.filter(pageLink,
+                    (size, idx) -> deviceService.findDeviceInfosByFilter(builtFilter, new PageLink(size, idx, pageLink.getTextSearch(), pageLink.getSortOrder())),
+                    d -> membershipState.isDeviceVisible(d.getUuidId()));
+        }
         return checkNotNull(deviceService.findDeviceInfosByFilter(filter.build(), pageLink));
     }
 
@@ -501,6 +523,12 @@ public class DeviceController extends BaseController {
             devices = deviceService.findDevicesByTenantIdAndIdsAsync(tenantId, deviceIds);
         } else {
             devices = deviceService.findDevicesByTenantIdCustomerIdAndIdsAsync(tenantId, customerId, deviceIds);
+        }
+        MembershipAccessPolicy.State membershipState = membershipAccessPolicy.getState(user);
+        if (membershipState.isDeviceRestricted()) {
+            return checkNotNull(devices.get()).stream()
+                    .filter(d -> membershipState.isDeviceVisible(d.getUuidId()))
+                    .collect(Collectors.toList());
         }
         return checkNotNull(devices.get());
     }

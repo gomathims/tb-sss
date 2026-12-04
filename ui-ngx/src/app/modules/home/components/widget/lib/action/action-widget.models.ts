@@ -409,6 +409,8 @@ export abstract class ValueSetter<V> extends ValueAction {
   setValue(value: V): Observable<any> {
     if (this.simulated) {
       return of(null).pipe(delay(500));
+    } else if (!this.isAllowed()) {
+      return throwError(() => this.handleError(this.ctx.translate.instant('membership.action-not-allowed')));
     } else {
       return this.valueToDataConverter.valueToData(value).pipe(
         switchMap(data => this.doSetValue(data)),
@@ -416,6 +418,24 @@ export abstract class ValueSetter<V> extends ValueAction {
           throw this.handleError(err);
         })
       );
+    }
+  }
+
+  /** False when the user's role doesn't allow this action: the control is effectively read-only. */
+  isAllowed(): boolean {
+    const permissions = this.ctx.permissions;
+    if (!permissions) {
+      return true;
+    }
+    switch (this.settings.action) {
+      case SetValueAction.EXECUTE_RPC:
+        return permissions.canRpc(this.settings.executeRpc?.method);
+      case SetValueAction.SET_ATTRIBUTE:
+        return permissions.canWriteAttribute(this.settings.setAttribute?.scope, this.settings.setAttribute?.key);
+      case SetValueAction.ADD_TIME_SERIES:
+        return permissions.canWriteTelemetry();
+      default:
+        return true;
     }
   }
 

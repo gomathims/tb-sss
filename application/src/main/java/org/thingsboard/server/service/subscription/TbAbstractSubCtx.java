@@ -15,6 +15,9 @@
  */
 package org.thingsboard.server.service.subscription;
 
+import java.util.function.Supplier;
+import java.util.UUID;
+import org.thingsboard.server.common.data.permission.MembershipQueryScope;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.MoreExecutors;
@@ -71,6 +74,9 @@ public abstract class TbAbstractSubCtx {
     protected volatile boolean stopped;
     @Getter
     protected long createdTime;
+    /** EVIQ: current membership restriction of the user, evaluated for every entity and alarm query. */
+    @Setter
+    protected volatile Supplier<UUID> membershipScope = () -> null;
 
     public TbAbstractSubCtx(String serviceId, WebSocketService wsService,
                             TbLocalSubscriptionService localSubscriptionService,
@@ -86,6 +92,10 @@ public abstract class TbAbstractSubCtx {
     }
 
     public abstract boolean isDynamic();
+
+    protected <T> T scoped(Supplier<T> query) {
+        return MembershipQueryScope.call(membershipScope.get(), query);
+    }
 
     public void stop() {
         stopped = true;

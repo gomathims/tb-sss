@@ -54,6 +54,10 @@ export class AddUserDialogComponent extends DialogComponent<AddUserDialogCompone
 
   activationMethodTranslations = activationMethodTranslations;
 
+  // For customer users the administrator decides explicitly: an owner is created here, an invited user on the members page.
+  selectUserType = this.data.authority === Authority.CUSTOMER_USER;
+  userType: 'owner' | 'invited' = null;
+
   activationMethod = ActivationMethod.DISPLAY_ACTIVATION_LINK;
 
   @ViewChild(UserComponent, {static: true}) userComponent: UserComponent;
@@ -78,7 +82,23 @@ export class AddUserDialogComponent extends DialogComponent<AddUserDialogCompone
     this.dialogRef.close(null);
   }
 
+  get invited(): boolean {
+    return this.userType === 'invited';
+  }
+
+  get canAdd(): boolean {
+    if (this.selectUserType && !this.userType) {
+      return false;
+    }
+    return this.invited || (this.detailsForm.valid && this.detailsForm.dirty);
+  }
+
   add(): void {
+    if (this.invited) {
+      this.dialogRef.close(null);
+      this.router.navigateByUrl(`customers/${this.data.customerId}/members?invite=true`);
+      return;
+    }
     if (this.detailsForm.valid) {
       this.user = {...this.user, ...this.userComponent.entityForm.value};
       this.user.authority = this.data.authority;

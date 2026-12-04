@@ -28,6 +28,7 @@ import org.thingsboard.server.common.data.id.CustomerId;
 import org.thingsboard.server.common.data.id.EntityId;
 import org.thingsboard.server.common.data.id.TenantId;
 import org.thingsboard.server.common.data.page.PageData;
+import org.thingsboard.server.common.data.permission.MembershipQueryScope;
 import org.thingsboard.server.common.data.permission.QueryContext;
 import org.thingsboard.server.common.data.query.AlarmCountQuery;
 import org.thingsboard.server.common.data.query.AlarmData;
@@ -43,6 +44,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -314,8 +316,24 @@ public class DefaultAlarmQueryRepository implements AlarmQueryRepository {
         });
     }
 
+    /**
+     * EVIQ multi-customer memberships: users restricted to selected devices only count alarms of those devices
+     * (alarms raised on other entity types are unaffected).
+     */
+    private static void appendMembershipAlarmRestriction(SqlQueryContext ctx) {
+        UUID membershipId = MembershipQueryScope.getRestrictedMembershipId();
+        if (membershipId != null) {
+            ctx.append(" and (a.originator_type <> " + EntityType.DEVICE.ordinal() + " or a.originator_id in " +
+                    "(select cmd.device_id from customer_membership_device cmd where cmd.membership_id = :membershipId))");
+            ctx.addUuidParameter("membershipId", membershipId);
+        }
+    }
+
     @Override
     public long countAlarmsByQuery(TenantId tenantId, CustomerId customerId, AlarmCountQuery query, Collection<EntityId> orderedEntityIds) {
+        if (MembershipQueryScope.isDenied()) {
+            return 0;
+        }
         SqlQueryContext ctx = new SqlQueryContext(new QueryContext(tenantId, null, EntityType.ALARM));
 
         if (query.isSearchPropagatedAlarms()) {
@@ -333,6 +351,7 @@ public class DefaultAlarmQueryRepository implements AlarmQueryRepository {
                 if (customerId != null && !customerId.isNullUid()) {
                     ctx.append(" and a.customer_id = :customerId and ea.customer_id = :customerId");
                     ctx.addUuidParameter("customerId", customerId.getId());
+                    appendMembershipAlarmRestriction(ctx);
                 }
             }
         } else {
@@ -349,6 +368,7 @@ public class DefaultAlarmQueryRepository implements AlarmQueryRepository {
                 if (customerId != null && !customerId.isNullUid()) {
                     ctx.append(" and a.customer_id = :customerId");
                     ctx.addUuidParameter("customerId", customerId.getId());
+                    appendMembershipAlarmRestriction(ctx);
                 }
             }
         }

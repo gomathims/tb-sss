@@ -15,6 +15,7 @@
  */
 package org.thingsboard.server.controller;
 
+import org.thingsboard.server.service.membership.MembershipAccessPolicy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.util.concurrent.FutureCallback;
 import jakarta.annotation.Nullable;
@@ -57,6 +58,9 @@ import java.util.UUID;
 public abstract class AbstractRpcController extends BaseController {
 
     @Autowired
+    protected MembershipAccessPolicy membershipAccessPolicy;
+
+    @Autowired
     protected TbCoreDeviceRpcService deviceRpcService;
 
     @Autowired
@@ -73,6 +77,8 @@ public abstract class AbstractRpcController extends BaseController {
             JsonNode rpcRequestBody = JacksonUtil.toJsonNode(requestBody);
             ToDeviceRpcRequestBody body = new ToDeviceRpcRequestBody(rpcRequestBody.get("method").asText(), JacksonUtil.toString(rpcRequestBody.get("params")));
             SecurityUser currentUser = getCurrentUser();
+            // EVIQ: custom roles only allow listed RPC methods
+            membershipAccessPolicy.checkRpc(currentUser, body.getMethod());
             TenantId tenantId = currentUser.getTenantId();
             final DeferredResult<ResponseEntity> response = new DeferredResult<>();
             long timeout = rpcRequestBody.has(DataConstants.TIMEOUT) ? rpcRequestBody.get(DataConstants.TIMEOUT).asLong() : defaultTimeout;

@@ -34,6 +34,7 @@ export * from './entity-view.service';
 export * from './event.service';
 export * from './http-utils';
 export * from './image.service';
+export * from './membership.service';
 export * from './notification.service';
 export * from './oauth2.service';
 export * from './ota-package.service';

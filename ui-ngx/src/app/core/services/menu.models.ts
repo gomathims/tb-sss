@@ -96,6 +96,8 @@ export enum MenuId {
   device_profiles = 'device_profiles',
   asset_profiles = 'asset_profiles',
   customers = 'customers',
+  roles = 'roles',
+  members = 'members',
   rule_chains = 'rule_chains',
   edge_management = 'edge_management',
   edges = 'edges',
@@ -594,6 +596,26 @@ export const menuSectionMap = new Map<MenuId, MenuSection>([
     }
   ],
   [
+    MenuId.roles,
+    {
+      id: MenuId.roles,
+      name: 'membership.roles',
+      type: 'link',
+      path: '/roles',
+      icon: 'admin_panel_settings'
+    }
+  ],
+  [
+    MenuId.members,
+    {
+      id: MenuId.members,
+      name: 'membership.members',
+      type: 'link',
+      path: '/members',
+      icon: 'group'
+    }
+  ],
+  [
     MenuId.rule_chains,
     {
       id: MenuId.rule_chains,
@@ -701,6 +723,9 @@ export const menuSectionMap = new Map<MenuId, MenuSection>([
 
 const menuFilters = new Map<MenuId, MenuFilter>([
   [
+    MenuId.members, (authState) => !!authState.effectivePermissions?.owner
+  ],
+  [
     MenuId.edges, (authState) => authState.edgesSupportEnabled
   ],
   [
@@ -800,6 +825,7 @@ const defaultUserMenuMap = new Map<Authority, MenuReference[]>([
         ]
       },
       {id: MenuId.customers},
+      {id: MenuId.roles},
       {id: MenuId.rule_chains},
       {
         id: MenuId.edge_management,
@@ -887,6 +913,7 @@ const defaultUserMenuMap = new Map<Authority, MenuReference[]>([
           {id: MenuId.entity_views}
         ]
       },
+      {id: MenuId.members},
       {id: MenuId.edge_instances},
       {
         id: MenuId.notifications_center,

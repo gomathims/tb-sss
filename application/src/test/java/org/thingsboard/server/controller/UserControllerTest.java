@@ -639,6 +639,11 @@ public class UserControllerTest extends AbstractControllerTest {
         Assert.assertFalse(pageData.hasNext());
         Assert.assertEquals(0, pageData.getData().size());
 
+        // EVIQ: the last user of a customer can't be deleted
+        User remaining = createCustomerUser(customerId);
+        remaining.setEmail("remaining" + StringUtils.randomAlphanumeric(10) + "@thingsboard.org");
+        doPost("/api/user", remaining, User.class);
+
         for (User user : loadedCustomerUsersEmail2) {
             doDelete("/api/user/" + user.getId().getId().toString())
                     .andExpect(status().isOk());

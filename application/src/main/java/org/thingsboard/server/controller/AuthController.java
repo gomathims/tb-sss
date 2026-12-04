@@ -116,6 +116,8 @@ public class AuthController extends BaseController {
         userService.replaceUserCredentials(securityUser.getTenantId(), userCredentials);
 
         eventPublisher.publishEvent(new UserCredentialsInvalidationEvent(securityUser.getId()));
+        // keep the customer that is active in this session
+        securityUser.setRequestedCustomerId(securityUser.getCustomerId());
         return tokenFactory.createTokenPair(securityUser);
     }
 

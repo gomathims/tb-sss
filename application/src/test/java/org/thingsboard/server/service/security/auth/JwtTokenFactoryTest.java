@@ -28,6 +28,7 @@ import org.thingsboard.server.common.data.security.Authority;
 import org.thingsboard.server.common.data.security.model.JwtSettings;
 import org.thingsboard.server.common.data.security.model.JwtToken;
 import org.thingsboard.server.dao.settings.AdminSettingsService;
+import org.thingsboard.server.service.membership.ActiveCustomerService;
 import org.thingsboard.server.service.security.auth.jwt.settings.DefaultJwtSettingsService;
 import org.thingsboard.server.service.security.auth.jwt.settings.DefaultJwtSettingsValidator;
 import org.thingsboard.server.service.security.auth.jwt.settings.JwtSettingsService;
@@ -68,7 +69,7 @@ public class JwtTokenFactoryTest {
         jwtSettingsService = mockJwtSettingsService();
         mockJwtSettings(jwtSettings);
 
-        tokenFactory = new JwtTokenFactory(jwtSettingsService);
+        tokenFactory = new JwtTokenFactory(jwtSettingsService, mock(ActiveCustomerService.class));
     }
 
     @Test

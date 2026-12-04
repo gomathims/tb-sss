@@ -15,6 +15,10 @@
  */
 package org.thingsboard.server.controller;
 
+import org.thingsboard.server.common.data.EntityType;
+import org.thingsboard.server.service.membership.RestrictedPaging;
+import org.thingsboard.server.service.membership.MembershipAccessPolicy;
+import org.thingsboard.server.service.security.model.SecurityUser;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -83,6 +87,7 @@ import static org.thingsboard.server.controller.ControllerConstants.UUID_WIKI_LI
 public class AlarmController extends BaseController {
 
     private final TbAlarmService tbAlarmService;
+    private final MembershipAccessPolicy membershipAccessPolicy;
 
     public static final String ALARM_ID = "alarmId";
     private static final String ALARM_SECURITY_CHECK = "If the user has the authority of 'Tenant Administrator', the server checks that the originator of alarm is owned by the same tenant. " +
@@ -331,6 +336,16 @@ public class AlarmController extends BaseController {
         TimePageLink pageLink = createTimePageLink(pageSize, page, textSearch, sortProperty, sortOrder, startTime, endTime);
 
         if (getCurrentUser().isCustomerUser()) {
+            MembershipAccessPolicy.State membershipState = membershipAccessPolicy.getState(getCurrentUser());
+            if (membershipState.isDeviceRestricted()) {
+                // EVIQ: membership limited to selected devices
+                final UserId assignee = assigneeUserId;
+                final SecurityUser restrictedUser = getCurrentUser();
+                return RestrictedPaging.filter(pageLink, (size, idx) -> alarmService.findCustomerAlarms(restrictedUser.getTenantId(), restrictedUser.getCustomerId(),
+                                new AlarmQuery(null, new TimePageLink(size, idx, pageLink.getTextSearch(), pageLink.getSortOrder(), pageLink.getStartTime(), pageLink.getEndTime()),
+                                        alarmSearchStatus, alarmStatus, assignee, fetchOriginator)),
+                        a -> isAlarmVisible(membershipState, a));
+            }
             return checkNotNull(alarmService.findCustomerAlarms(getCurrentUser().getTenantId(), getCurrentUser().getCustomerId(), new AlarmQuery(null, pageLink, alarmSearchStatus, alarmStatus, assigneeUserId, fetchOriginator)));
         } else {
             return checkNotNull(alarmService.findAlarms(getCurrentUser().getTenantId(), new AlarmQuery(null, pageLink, alarmSearchStatus, alarmStatus, assigneeUserId, fetchOriginator)));
@@ -457,6 +472,16 @@ public class AlarmController extends BaseController {
         TimePageLink pageLink = createTimePageLink(pageSize, page, textSearch, sortProperty, sortOrder, startTime, endTime);
 
         if (getCurrentUser().isCustomerUser()) {
+            MembershipAccessPolicy.State membershipState = membershipAccessPolicy.getState(getCurrentUser());
+            if (membershipState.isDeviceRestricted()) {
+                // EVIQ: membership limited to selected devices
+                final UserId assignee = assigneeUserId;
+                final SecurityUser restrictedUser = getCurrentUser();
+                return RestrictedPaging.filter(pageLink, (size, idx) -> alarmService.findCustomerAlarmsV2(restrictedUser.getTenantId(), restrictedUser.getCustomerId(),
+                                new AlarmQueryV2(null, new TimePageLink(size, idx, pageLink.getTextSearch(), pageLink.getSortOrder(), pageLink.getStartTime(), pageLink.getEndTime()),
+                                        alarmTypeList, alarmStatusList, alarmSeverityList, assignee)),
+                        a -> isAlarmVisible(membershipState, a));
+            }
             return checkNotNull(alarmService.findCustomerAlarmsV2(getCurrentUser().getTenantId(), getCurrentUser().getCustomerId(), new AlarmQueryV2(null, pageLink, alarmTypeList, alarmStatusList, alarmSeverityList, assigneeUserId)));
         } else {
             return checkNotNull(alarmService.findAlarmsV2(getCurrentUser().getTenantId(), new AlarmQueryV2(null, pageLink, alarmTypeList, alarmStatusList, alarmSeverityList, assigneeUserId)));
@@ -513,4 +538,9 @@ public class AlarmController extends BaseController {
         return checkNotNull(alarmService.findAlarmTypesByTenantId(getTenantId(), pageLink));
     }
 
+
+    private static boolean isAlarmVisible(MembershipAccessPolicy.State state, Alarm alarm) {
+        return !state.denied() && (alarm.getOriginator() == null || alarm.getOriginator().getEntityType() != EntityType.DEVICE
+                || state.isDeviceVisible(alarm.getOriginator().getId()));
+    }
 }

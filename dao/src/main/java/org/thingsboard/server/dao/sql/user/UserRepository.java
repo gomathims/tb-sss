@@ -19,6 +19,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.thingsboard.server.common.data.edqs.fields.UserFields;
@@ -34,6 +35,46 @@ import java.util.UUID;
  * @author Valerii Sosliuk
  */
 public interface UserRepository extends JpaRepository<UserEntity, UUID> {
+
+    /** Users of a customer including invited members (EVIQ memberships); suspended memberships are excluded. */
+    @Query(value = "SELECT u.* " +
+            "FROM tb_user u LEFT JOIN customer_membership m ON m.user_id = u.id AND m.customer_id = :customerId " +
+            "WHERE u.tenant_id = :tenantId AND u.authority = 'CUSTOMER_USER' AND (" +
+            "(m.id IS NULL AND u.customer_id = :customerId) OR (m.status = 'ACTIVE')) ORDER BY u.id",
+            countQuery = "SELECT count(u.id) " +
+            "FROM tb_user u LEFT JOIN customer_membership m ON m.user_id = u.id AND m.customer_id = :customerId " +
+            "WHERE u.tenant_id = :tenantId AND u.authority = 'CUSTOMER_USER' AND (" +
+            "(m.id IS NULL AND u.customer_id = :customerId) OR (m.status = 'ACTIVE'))",
+            nativeQuery = true)
+    Page<UserEntity> findCustomerUsersAndMembers(@Param("tenantId") UUID tenantId, @Param("customerId") UUID customerId, Pageable pageable);
+
+    /** Same as {@link #findCustomerUsersAndMembers}, excluding members whose device scope doesn't include the device. */
+    @Query(value = "SELECT u.* " +
+            "FROM tb_user u LEFT JOIN customer_membership m ON m.user_id = u.id AND m.customer_id = :customerId " +
+            "WHERE u.tenant_id = :tenantId AND u.authority = 'CUSTOMER_USER' AND (" +
+            "(m.id IS NULL AND u.customer_id = :customerId) OR (m.status = 'ACTIVE' AND (m.device_scope = 'ALL' OR EXISTS (" +
+            "SELECT 1 FROM customer_membership_device d WHERE d.membership_id = m.id AND d.device_id = :deviceId)))) ORDER BY u.id",
+            countQuery = "SELECT count(u.id) " +
+            "FROM tb_user u LEFT JOIN customer_membership m ON m.user_id = u.id AND m.customer_id = :customerId " +
+            "WHERE u.tenant_id = :tenantId AND u.authority = 'CUSTOMER_USER' AND (" +
+            "(m.id IS NULL AND u.customer_id = :customerId) OR (m.status = 'ACTIVE' AND (m.device_scope = 'ALL' OR EXISTS (" +
+            "SELECT 1 FROM customer_membership_device d WHERE d.membership_id = m.id AND d.device_id = :deviceId))))",
+            nativeQuery = true)
+    Page<UserEntity> findCustomerUsersAndMembersForDevice(@Param("tenantId") UUID tenantId, @Param("customerId") UUID customerId,
+                                                          @Param("deviceId") UUID deviceId, Pageable pageable);
+
+    /** Users who can log in: everyone except customer users without a home customer and without an active membership. */
+    @Query("SELECT u FROM UserEntity u WHERE u.tenantId = :tenantId " +
+            "AND (u.authority <> org.thingsboard.server.common.data.security.Authority.CUSTOMER_USER OR u.customerId <> :noCustomerId " +
+            "OR EXISTS (SELECT 1 FROM CustomerMembershipEntity m WHERE m.userId = u.id AND m.status = 'ACTIVE'))")
+    Page<UserEntity> findUsersWithAccess(@Param("tenantId") UUID tenantId, @Param("noCustomerId") UUID noCustomerId, Pageable pageable);
+
+    @Query("SELECT u FROM UserEntity u WHERE lower(u.email) = lower(:email)")
+    List<UserEntity> findAllByEmailIgnoreCase(@Param("email") String email);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE UserEntity u SET u.customerId = :customerId WHERE u.id = :userId")
+    int updateCustomerId(@Param("userId") UUID userId, @Param("customerId") UUID customerId);
 
     UserEntity findByEmail(String email);
 

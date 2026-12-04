@@ -15,6 +15,10 @@
  */
 package org.thingsboard.server.dao.notification;
 
+import org.thingsboard.server.common.data.notification.info.DeviceActivityNotificationInfo;
+import org.thingsboard.server.common.data.notification.info.AlarmAssignmentNotificationInfo;
+import org.thingsboard.server.common.data.notification.info.AlarmNotificationInfo;
+import org.thingsboard.server.common.data.id.DeviceId;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -128,7 +132,8 @@ public class DefaultNotificationTargetService extends AbstractEntityService impl
                     throw new IllegalArgumentException("Customer users target is not supported for system administrator");
                 }
                 CustomerUsersFilter filter = (CustomerUsersFilter) usersFilter;
-                return userService.findCustomerUsers(tenantId, new CustomerId(filter.getCustomerId()), pageLink);
+                // EVIQ: include users invited to the customer
+                return userService.findCustomerUsersAndMembers(tenantId, new CustomerId(filter.getCustomerId()), null, pageLink);
             }
             case TENANT_ADMINISTRATORS: {
                 TenantAdministratorsFilter filter = (TenantAdministratorsFilter) usersFilter;
@@ -150,7 +155,8 @@ public class DefaultNotificationTargetService extends AbstractEntityService impl
                 return userService.findSysAdmins(pageLink);
             case ALL_USERS: {
                 if (!tenantId.equals(TenantId.SYS_TENANT_ID)) {
-                    return userService.findUsersByTenantId(tenantId, pageLink);
+                    // EVIQ: skip customer users who can't log in to any customer
+                    return userService.findUsersWithAccess(tenantId, pageLink);
                 } else {
                     return userService.findAllUsers(pageLink);
                 }
@@ -166,7 +172,8 @@ public class DefaultNotificationTargetService extends AbstractEntityService impl
             case ORIGINATOR_ENTITY_OWNER_USERS -> {
                 CustomerId customerId = info.getAffectedCustomerId();
                 if (customerId != null && !customerId.isNullUid()) {
-                    return userService.findCustomerUsers(tenantId, customerId, pageLink);
+                    // EVIQ: include users invited to the customer, respecting their per-device scope
+                    return userService.findCustomerUsersAndMembers(tenantId, customerId, getAffectedDeviceId(info), pageLink);
                 } else {
                     return userService.findTenantAdmins(tenantId, pageLink);
                 }
@@ -189,6 +196,18 @@ public class DefaultNotificationTargetService extends AbstractEntityService impl
             default -> throw new IllegalArgumentException("Recipient type not supported");
         }
         return new PageData<>();
+    }
+
+    private static DeviceId getAffectedDeviceId(RuleOriginatedNotificationInfo info) {
+        EntityId entityId = null;
+        if (info instanceof AlarmNotificationInfo alarmInfo) {
+            entityId = alarmInfo.getAlarmOriginator();
+        } else if (info instanceof AlarmAssignmentNotificationInfo assignmentInfo) {
+            entityId = assignmentInfo.getAlarmOriginator();
+        } else if (info instanceof DeviceActivityNotificationInfo activityInfo && activityInfo.getDeviceId() != null) {
+            return new DeviceId(activityInfo.getDeviceId());
+        }
+        return entityId != null && entityId.getEntityType() == EntityType.DEVICE ? new DeviceId(entityId.getId()) : null;
     }
 
     @Override

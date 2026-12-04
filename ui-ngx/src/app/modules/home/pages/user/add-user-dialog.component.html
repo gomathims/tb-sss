@@ -30,8 +30,16 @@
   </mat-progress-bar>
   <div style="height: 4px;" *ngIf="!(isLoading$ | async)"></div>
   <div mat-dialog-content>
-    <tb-user></tb-user>
-    <mat-form-field class="mat-block">
+    <mat-form-field class="mat-block" *ngIf="selectUserType">
+      <mat-label translate>membership.user-type</mat-label>
+      <mat-select required [ngModelOptions]="{standalone: true}" [(ngModel)]="userType">
+        <mat-option value="owner">{{ 'membership.owner' | translate }}</mat-option>
+        <mat-option value="invited">{{ 'membership.invited' | translate }}</mat-option>
+      </mat-select>
+      <mat-hint *ngIf="userType">{{ (invited ? 'membership.invited-hint' : 'membership.owner-hint') | translate }}</mat-hint>
+    </mat-form-field>
+    <tb-user [class.!hidden]="invited"></tb-user>
+    <mat-form-field class="mat-block" *ngIf="!invited">
       <mat-label translate>user.activation-method</mat-label>
       <mat-select [ngModelOptions]="{standalone: true}" [(ngModel)]="activationMethod">
         <mat-option *ngFor="let activationMethod of activationMethods" [value]="activationMethod">
@@ -50,8 +58,8 @@
     </button>
     <button mat-raised-button color="primary"
             type="submit"
-            [disabled]="(isLoading$ | async) || detailsForm.invalid || !detailsForm.dirty">
-      {{ 'action.add' | translate }}
+            [disabled]="(isLoading$ | async) || !canAdd">
+      {{ (invited ? 'membership.continue' : 'action.add') | translate }}
     </button>
   </div>
 </form>

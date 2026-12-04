@@ -113,8 +113,9 @@ public class UserDataValidator extends DataValidator<User> {
                 }
                 break;
             case CUSTOMER_USER:
+                // EVIQ: an existing invited user may have no home customer. validateUpdate() rejects any change of it.
                 if (tenantId.getId().equals(ModelConstants.NULL_UUID)
-                        || customerId.getId().equals(ModelConstants.NULL_UUID)) {
+                        || (customerId.getId().equals(ModelConstants.NULL_UUID) && user.getId() == null)) {
                     throw new DataValidationException("Customer user should be assigned to customer!");
                 }
                 break;

@@ -15,6 +15,9 @@
  */
 package org.thingsboard.server.dao.sql.user;
 
+import org.thingsboard.server.common.data.id.EntityId;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -77,6 +80,29 @@ public class JpaUserDao extends JpaAbstractDao<UserEntity, User> implements User
                                 tenantId,
                                 pageLink.getTextSearch(),
                                 DaoUtil.toPageable(pageLink)));
+    }
+
+    @Override
+    public PageData<User> findCustomerUsersAndMembers(UUID tenantId, UUID customerId, UUID deviceId, PageLink pageLink) {
+        Pageable pageable = PageRequest.of(pageLink.getPage(), pageLink.getPageSize());
+        return DaoUtil.toPageData(deviceId == null
+                ? userRepository.findCustomerUsersAndMembers(tenantId, customerId, pageable)
+                : userRepository.findCustomerUsersAndMembersForDevice(tenantId, customerId, deviceId, pageable));
+    }
+
+    @Override
+    public PageData<User> findUsersWithAccess(UUID tenantId, PageLink pageLink) {
+        return DaoUtil.toPageData(userRepository.findUsersWithAccess(tenantId, EntityId.NULL_UUID, DaoUtil.toPageable(pageLink)));
+    }
+
+    @Override
+    public List<User> findAllByEmailIgnoreCase(String email) {
+        return DaoUtil.convertDataList(userRepository.findAllByEmailIgnoreCase(email));
+    }
+
+    @Override
+    public void updateHomeCustomerId(UUID userId, UUID customerId) {
+        userRepository.updateCustomerId(userId, customerId);
     }
 
     @Override

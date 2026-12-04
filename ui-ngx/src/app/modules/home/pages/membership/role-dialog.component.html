@@ -1,0 +1,51 @@
+<!--
+
+    Copyright © 2016-2025 The Thingsboard Authors
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+-->
+<form [formGroup]="roleForm" (ngSubmit)="save()" style="width: 600px; max-width: 100%;">
+  <mat-toolbar color="primary">
+    <h2>{{ (role ? 'membership.edit-role' : 'membership.add-role') | translate }}</h2>
+    <span class="flex-1"></span>
+    <button mat-icon-button type="button" (click)="dialogRef.close()">
+      <mat-icon class="material-icons">close</mat-icon>
+    </button>
+  </mat-toolbar>
+  <mat-progress-bar color="warn" mode="indeterminate" *ngIf="isLoading$ | async"></mat-progress-bar>
+  <div mat-dialog-content class="flex flex-col gap-2">
+    <mat-form-field class="mat-block">
+      <mat-label translate>membership.role-name</mat-label>
+      <input matInput formControlName="name" required>
+    </mat-form-field>
+    <mat-form-field class="mat-block">
+      <mat-label translate>membership.description</mat-label>
+      <input matInput formControlName="description">
+    </mat-form-field>
+    <mat-slide-toggle formControlName="editDevice">{{ 'membership.edit-device' | translate }}</mat-slide-toggle>
+    <mat-slide-toggle formControlName="writeTelemetry">{{ 'membership.write-telemetry' | translate }}</mat-slide-toggle>
+    <tb-string-items-list editable formControlName="rpcMethods" label="{{ 'membership.rpc-methods' | translate }}"
+                          hint="{{ 'membership.list-hint' | translate }}"></tb-string-items-list>
+    <tb-string-items-list editable formControlName="sharedKeys" label="{{ 'membership.shared-keys' | translate }}"
+                          hint="{{ 'membership.list-hint' | translate }}"></tb-string-items-list>
+    <tb-string-items-list editable formControlName="serverKeys" label="{{ 'membership.server-keys' | translate }}"
+                          hint="{{ 'membership.list-hint' | translate }}"></tb-string-items-list>
+  </div>
+  <div mat-dialog-actions class="flex items-center justify-end">
+    <button mat-button color="primary" type="button" (click)="dialogRef.close()">{{ 'action.cancel' | translate }}</button>
+    <button mat-raised-button color="primary" type="submit" [disabled]="(isLoading$ | async) || roleForm.invalid">
+      {{ 'action.save' | translate }}
+    </button>
+  </div>
+</form>
